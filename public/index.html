@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dungeon Battle Game</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Cinzel+Decorative:wght@700&family=IM+Fell+English&display=swap');
+
+  :root {
+    --stone: #1a1814; --stone2: #232018;
+    --parchment: #f0e6c8; --parchment2: #e8d8a8;
+    --gold: #c9a84c; --gold2: #e8c96a;
+    --blood: #8b1a1a; --blood2: #c0392b;
+    --moss2: #5a8a42; --ice: #4a7fa8;
+    --glow: 0 0 12px rgba(201,168,76,0.5);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--stone); color: var(--parchment);
+    font-family: 'IM Fell English', serif; min-height: 100vh; overflow-x: hidden;
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(255,255,255,0.01) 40px, rgba(255,255,255,0.01) 41px),
+      repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(255,255,255,0.01) 40px, rgba(255,255,255,0.01) 41px);
+  }
+
+  h1.title {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: clamp(1.4rem, 4vw, 2.8rem);
+    text-align: center; color: var(--gold);
+    text-shadow: 0 0 20px rgba(201,168,76,0.8), 2px 2px 4px #000;
+    padding: 18px 10px 6px; letter-spacing: 2px;
+  }
+  .subtitle {
+    text-align: center; color: var(--parchment2); font-size: 0.85rem;
+    letter-spacing: 3px; text-transform: uppercase; padding-bottom: 10px; opacity: 0.7;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ===== LOBBY ===== */
+  #lobby-screen { max-width: 680px; margin: 0 auto; padding: 20px 24px 40px; }
+  .panel {
+    background: var(--stone2); border: 2px solid var(--gold); border-radius: 4px;
+    padding: 16px; margin: 12px 0; box-shadow: var(--glow), inset 0 0 30px rgba(0,0,0,0.5);
+  }
+  .panel h2 {
+    font-family: 'Cinzel', serif; color: var(--gold); font-size: 1rem;
+    border-bottom: 1px solid rgba(201,168,76,0.3); padding-bottom: 8px;
+    margin-bottom: 12px; text-transform: uppercase; letter-spacing: 2px;
+  }
+  .room-row { 
+    display: flex; gap: 10px; align-items: center; margin-bottom: 12px; 
+    flex-wrap: wrap;
+  }
+  .room-row input {
+    flex: 1; background: rgba(0,0,0,0.4); border: 1px solid rgba(201,168,76,0.4);
+    color: var(--parchment); padding: 8px 12px; font-family: 'IM Fell English', serif;
+    font-size: 1rem; border-radius: 3px; outline: none;
+    min-width: 160px;
+  }
+  .room-row input:focus { border-color: var(--gold); }
+  .lobby-player {
+    display: flex; align-items: center; gap: 10px; padding: 6px 0;
+    border-bottom: 1px solid rgba(201,168,76,0.1);
+    font-family: 'Cinzel', serif; font-size: 0.85rem;
+  }
+  .lobby-dot { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; border: 2px solid rgba(255,255,255,0.3); }
+  .lobby-you { color: var(--gold); font-size: 0.7rem; }
+  .big-btn {
+    display: block; width: 100%;
+    background: linear-gradient(135deg, #8b6914, #c9a84c, #8b6914);
+    border: none; color: var(--stone); font-family: 'Cinzel', serif;
+    font-size: 1.1rem; font-weight: 700; letter-spacing: 3px; padding: 14px;
+    cursor: pointer; border-radius: 4px; text-transform: uppercase; margin-top: 16px;
+    transition: all 0.2s; box-shadow: 0 4px 15px rgba(201,168,76,0.3);
+  }
+  .big-btn:hover { background: linear-gradient(135deg, #c9a84c, #e8c96a, #c9a84c); transform: translateY(-1px); }
+  .big-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .connection-status {
+    text-align: center; font-size: 0.78rem; color: var(--parchment2);
+    padding: 6px; opacity: 0.7; font-style: italic;
+  }
+
+  /* ===== START ROLL PHASE ===== */
+  #startroll-screen { max-width: 680px; margin: 0 auto; padding: 20px 24px 40px; }
+
+  /* ===== GAME SCREEN ===== */
+  #game-screen { display: none; flex-direction: column; height: 100vh; overflow: hidden; }
+  #game-screen.active { display: flex; }
+  .game-header {
+    background: rgba(0,0,0,0.6); border-bottom: 2px solid var(--gold);
+    padding: 8px 18px; display: flex; align-items: center;
+    justify-content: space-between; flex-shrink: 0;
+  }
+  .game-title-sm { font-family: 'Cinzel Decorative', serif; color: var(--gold); font-size: 1.1rem; text-shadow: var(--glow); }
+  .turn-indicator { font-family: 'Cinzel', serif; font-size: 0.9rem; color: var(--parchment2); text-align: center; }
+  .turn-indicator span { font-weight: 700; font-size: 1.05rem; }
+  .game-body { flex: 1; display: flex; overflow: hidden; }
+  .board-container { flex: 1; overflow: auto; padding: 16px; display: flex; align-items: center; justify-content: center; }
+  #board {
+    display: grid; gap: 2px; background: #0d0b08; padding: 4px;
+    border: 2px solid rgba(201,168,76,0.4); border-radius: 4px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.8);
+  }
+  .cell {
+    width: 44px; height: 44px; background: #2a2520; border-radius: 2px;
+    position: relative; cursor: pointer; transition: background 0.15s;
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+  }
+  .cell.walkable { background: #d4c4a0; border: 1px solid rgba(0,0,0,0.2); }
+  .cell.walkable:hover { background: #e8d8b8; }
+  .cell.wall { background: #1a1510; cursor: default; }
+  .cell.start-point { background: #c4b490; border: 2px solid var(--gold); }
+  .cell.treasure { background: #d4c4a0; }
+  .cell.treasure::after { content: '📦'; font-size: 20px; position: absolute; }
+  .cell.treasure.opened::after { content: '🔓'; opacity: 0.4; font-size: 16px; }
+  .cell.highlighted { background: rgba(201,168,76,0.4) !important; box-shadow: inset 0 0 6px rgba(201,168,76,0.6); cursor: pointer; }
+  .cell.my-turn-locked { cursor: not-allowed; }
+  .player-token {
+    position: absolute; width: 30px; height: 30px; border-radius: 50%;
+    border: 2px solid white; font-size: 12px; display: flex; align-items: center;
+    justify-content: center; font-family: 'Cinzel', serif; font-weight: 700;
+    color: white; text-shadow: 0 1px 2px rgba(0,0,0,0.8); z-index: 10;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.8);
+  }
+  .player-token.me { box-shadow: 0 0 0 3px var(--gold), 0 2px 6px rgba(0,0,0,0.8); }
+  .player-token.hopping { animation: tokenHop 0.18s ease-out; }
+  @keyframes tokenHop {
+    0% { transform: translateY(0) scale(1); }
+    45% { transform: translateY(-14px) scale(1.08); }
+    100% { transform: translateY(0) scale(1); }
+  }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar {
+    width: 300px; flex-shrink: 0; background: rgba(0,0,0,0.5);
+    border-left: 2px solid rgba(201,168,76,0.3); overflow-y: auto;
+    padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    scrollbar-width: thin; scrollbar-color: rgba(201,168,76,0.3) transparent;
+  }
+  .player-card {
+    background: var(--stone2); border: 1px solid rgba(201,168,76,0.25);
+    border-radius: 4px; padding: 12px; font-size: 0.88rem;
+  }
+  .player-card.current { border-color: var(--gold); box-shadow: 0 0 10px rgba(201,168,76,0.3); }
+  .player-card.me-card { border-left: 3px solid var(--gold2); }
+  .player-card.dead { opacity: 0.4; }
+  .player-card-header { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .player-card-dot { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; }
+  .player-card-name { font-family: 'Cinzel', serif; font-size: 0.95rem; font-weight: 700; color: var(--gold2); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hp-bar-wrap { background: rgba(0,0,0,0.4); border-radius: 2px; height: 8px; overflow: hidden; margin-bottom: 6px; }
+  .hp-bar { height: 100%; background: var(--moss2); transition: width 0.4s; border-radius: 2px; }
+  .hp-bar.low { background: var(--blood2); }
+  .hp-bar.mid { background: #e67e22; }
+  .stat-line { color: var(--parchment2); font-size: 0.82rem; line-height: 1.6; }
+  .stat-line strong { color: var(--gold); }
+
+  /* ===== ACTION PANEL ===== */
+  .action-panel {
+    background: rgba(0,0,0,0.6); border-top: 2px solid var(--gold);
+    padding: 10px 18px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .action-btn {
+    background: rgba(201,168,76,0.15); border: 1px solid rgba(201,168,76,0.5);
+    color: var(--parchment); font-family: 'Cinzel', serif; font-size: 0.82rem;
+    padding: 9px 16px; cursor: pointer; border-radius: 3px;
+    text-transform: uppercase; letter-spacing: 1px; transition: all 0.15s; white-space: nowrap;
+  }
+  .action-btn:hover:not(:disabled) { background: rgba(201,168,76,0.3); border-color: var(--gold); }
+  .action-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .action-btn.primary { background: linear-gradient(135deg, rgba(139,105,20,0.5), rgba(201,168,76,0.3)); border-color: var(--gold); }
+  .waiting-msg { font-size: 0.82rem; color: var(--parchment2); font-style: italic; opacity: 0.8; }
+  .log-area {
+    flex: 1; min-width: 0; background: rgba(0,0,0,0.4); border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 3px; padding: 6px 10px; font-size: 0.82rem; color: var(--parchment2);
+    max-height: 56px; overflow-y: auto; font-style: italic; line-height: 1.5;
+  }
+
+  /* ===== DICE ===== */
+  .dice-display { display: flex; gap: 6px; align-items: center; }
+  .die {
+    width: 42px; height: 42px; background: var(--parchment); border: 2px solid #888; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; color: #222;
+    font-family: 'Cinzel', serif; font-weight: 700; font-size: 1.3rem;
+    box-shadow: 2px 2px 4px rgba(0,0,0,0.5); transition: all 0.3s;
+  }
+  .die.rolling { animation: diceRoll 0.5s ease-out; }
+  @keyframes diceRoll {
+    0%{transform:rotate(0deg) scale(1)} 25%{transform:rotate(90deg) scale(1.2)}
+    50%{transform:rotate(180deg) scale(0.9)} 75%{transform:rotate(270deg) scale(1.1)}
+    100%{transform:rotate(360deg) scale(1)}
+  }
+
+  /* ===== START ROLL DICE (prominent animated dice) ===== */
+  .start-roll-dice {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin: 20px 0;
+  }
+  .start-player-roll {
+    text-align: center;
+    min-width: 90px;
+  }
+  .start-player-roll .die {
+    width: 68px;
+    height: 68px;
+    font-size: 2.2rem;
+    margin: 0 auto 8px;
+    box-shadow: 4px 4px 12px rgba(0,0,0,0.6);
+  }
+  .start-player-roll .player-name {
+    font-family: 'Cinzel', serif;
+    font-size: 0.95rem;
+    color: var(--gold2);
+    margin-bottom: 4px;
+  }
+  .start-player-roll .result {
+    font-size: 1.1rem;
+    color: var(--gold);
+  }
+
+  /* ===== TOASTS (new non-intrusive system) ===== */
+  .toast-area {
+    padding: 8px 12px;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 4px;
+    font-size: 0.82rem;
+    color: var(--gold2);
+    line-height: 1.4;
+    max-height: 160px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .toast-item {
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    background: rgba(201,168,76,0.1);
+    border-left: 3px solid var(--gold);
+    border-radius: 3px;
+    animation: toastIn 0.3s ease-out;
+  }
+  .toast-item:last-child { margin-bottom: 0; }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ===== MODALS ===== */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+    z-index: 1000; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--stone2); border: 2px solid var(--gold); border-radius: 6px;
+    padding: 28px; max-width: 540px; width: 100%;
+    box-shadow: 0 0 40px rgba(201,168,76,0.4); animation: modalIn 0.3s ease-out;
+    max-height: 90vh; overflow-y: auto;
+  }
+  @keyframes modalIn { from{opacity:0;transform:scale(0.85) translateY(-20px)} to{opacity:1;transform:scale(1) translateY(0)} }
+  .modal h2 { font-family: 'Cinzel Decorative', serif; color: var(--gold); font-size: 1.5rem; text-align: center; margin-bottom: 16px; text-shadow: var(--glow); }
+  .modal p { color: var(--parchment2); font-size: 1rem; line-height: 1.7; margin-bottom: 10px; }
+  .modal-btns { display: flex; gap: 10px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  .modal-btn {
+    background: rgba(201,168,76,0.2); border: 1px solid var(--gold); color: var(--parchment);
+    font-family: 'Cinzel', serif; font-size: 0.95rem; padding: 11px 24px; cursor: pointer;
+    border-radius: 3px; transition: all 0.15s; text-transform: uppercase; letter-spacing: 1px;
+  }
+  .modal-btn:hover { background: rgba(201,168,76,0.35); box-shadow: var(--glow); }
+  .modal-btn.danger { border-color: var(--blood2); color: #ff6b6b; }
+  .treasure-result { text-align: center; padding: 16px; border: 1px solid rgba(201,168,76,0.3); border-radius: 4px; background: rgba(0,0,0,0.3); margin: 12px 0; }
+  .treasure-name { font-family: 'Cinzel', serif; font-size: 1.3rem; color: var(--gold2); margin-bottom: 8px; }
+  .treasure-desc { font-size: 0.95rem; color: var(--parchment2); }
+  .battle-area { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 14px 0; }
+  .battle-fighter { background: rgba(0,0,0,0.3); border: 1px solid rgba(201,168,76,0.3); border-radius: 4px; padding: 14px; text-align: center; }
+  .battle-fighter.winner { border-color: var(--moss2); box-shadow: 0 0 10px rgba(90,138,66,0.4); }
+  .battle-fighter.loser { border-color: var(--blood); opacity: 0.7; }
+  .fighter-name { font-family: 'Cinzel', serif; color: var(--gold); font-size: 1rem; margin-bottom: 6px; }
+  .fighter-roll { font-size: 2.8rem; margin: 8px 0; }
+  .damage-text { color: var(--blood2); font-size: 1rem; font-weight: 700; }
+
+  /* ===== WINNER ===== */
+  #winner-screen { display:none; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; padding:20px; text-align:center; }
+  #winner-screen.active { display: flex; }
+  .winner-crown { font-size: 5rem; margin-bottom: 16px; animation: float 2s ease-in-out infinite; }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+  .winner-name { font-family: 'Cinzel Decorative', serif; font-size: 2rem; color: var(--gold); text-shadow: var(--glow); margin-bottom: 8px; }
+  .winner-sub { font-size: 1.1rem; color: var(--parchment2); margin-bottom: 24px; }
+
+  /* Mobile improvements */
+  @media (max-width: 768px) {
+    .game-body { flex-direction: column; }
+    .board-container { flex: 1; min-height: 0; overflow: auto; padding: 8px; align-items: flex-start; order: 1; }
+    
+    /* Toast appears ABOVE player info bar */
+    .toast-area {
+      width: 100%;
+      order: 2;
+      margin: 6px 8px 8px;
+      max-height: 115px;
+      font-size: 0.8rem;
+      padding: 8px 12px;
+      background: rgba(0,0,0,0.75);
+      border: 1px solid rgba(201,168,76,0.4);
+    }
+    
+    /* Redesigned compact player bar */
+    .sidebar { 
+      width: 100%; 
+      flex-direction: row; 
+      overflow-x: auto; 
+      flex-shrink: 0; 
+      padding: 8px 10px; 
+      gap: 8px; 
+      border-left: none; 
+      border-top: 2px solid rgba(201,168,76,0.4); 
+      max-height: 118px;
+      background: rgba(0,0,0,0.65);
+      order: 3;
+    }
+    .player-card { 
+      min-width: 108px; 
+      flex-shrink: 0; 
+      padding: 8px 10px;
+      font-size: 0.73rem;
+      border-radius: 6px;
+    }
+    .player-card-header { margin-bottom: 6px; gap: 5px; }
+    .player-card-name { font-size: 0.82rem; }
+    .hp-bar-wrap { height: 6px; margin-bottom: 6px; }
+    .stat-line { 
+      font-size: 0.68rem; 
+      line-height: 1.3; 
+      display: flex; 
+      align-items: center; 
+      gap: 4px; 
+    }
+    .cell { width: 28px; height: 28px; font-size: 10px; }
+    .player-token { width: 20px; height: 20px; font-size: 8.5px; }
+    .cell.treasure::after { font-size: 14px; }
+    .action-panel { padding: 10px 12px; gap: 6px; }
+    .action-btn { min-height: 46px; font-size: 0.8rem; }
+  }
+
+  @media (max-width: 480px) {
+    .room-row { flex-direction: column; align-items: stretch; }
+    .room-row button { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOBBY SCREEN -->
+<div id="lobby-screen" class="screen active">
+  <h1 class="title">⚔ Dungeon Battle</h1>
+  <p class="subtitle">Multiplayer · 2–4 Players</p>
+
+  <div id="lobby-screen-inner" style="max-width:680px;margin:0 auto;padding:0 24px 40px">
+    <!-- Step 1: Enter name + room -->
+    <div id="join-panel" class="panel">
+      <h2>Join Game</h2>
+      <div class="room-row">
+        <input type="text" id="input-name" placeholder="Your name" value="Adventurer" maxlength="20">
+      </div>
+      <div class="room-row">
+        <input type="text" id="input-room" placeholder="Room code (e.g. dragon)" value="dungeon1" maxlength="20">
+        <button class="action-btn" onclick="joinRoom()">Enter Room</button>
+      </div>
+      <p style="font-size:0.8rem;opacity:0.6;margin-top:8px">Share the same room code with your friends. Up to 4 players per room.</p>
+    </div>
+
+    <!-- Step 2: Waiting room -->
+    <div id="waiting-panel" class="panel" style="display:none">
+      <h2>Waiting Room — <span id="room-code-display" style="color:var(--gold2)"></span></h2>
+      <div id="lobby-players-list"></div>
+      <p style="font-size:0.8rem;opacity:0.6;margin-top:10px">Share the room code above with your friends. When everyone is ready, the host starts.</p>
+    </div>
+
+    <button id="btn-start-game" class="big-btn" style="display:none" onclick="sendAction({type:'START_ROLLS'})">⚔ Start Game</button>
+    <button class="big-btn" style="margin-top:8px;background:linear-gradient(135deg,#2a3a5c,#3d5a8a,#2a3a5c);color:var(--parchment)" onclick="showRules()">📜 Rules</button>
+    <div class="connection-status" id="conn-status">Not connected</div>
+  </div>
+</div>
+
+<!-- START ROLL SCREEN -->
+<div id="startroll-screen" class="screen">
+  <h1 class="title">⚔ Dungeon Battle</h1>
+  <div style="max-width:680px;margin:0 auto;padding:20px 24px">
+    <div class="panel">
+      <h2>🎲 Claiming Start Points</h2>
+      <div id="startroll-content"></div>
+    </div>
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game-screen" class="screen">
+  <div class="game-header">
+    <div class="game-title-sm">⚔ Dungeon Battle</div>
+    <div class="turn-indicator">Turn of <span id="current-player-name">—</span></div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="dice-display"><div class="die" id="die-main">—</div></div>
+      <button class="action-btn" style="font-size:0.65rem;padding:5px 8px" onclick="showRules()">📜 Rules</button>
+    </div>
+  </div>
+  <div class="game-body">
+    <div class="board-container"><div id="board"></div></div>
+    <div class="toast-area" id="toast-area"></div>
+    <div class="sidebar" id="sidebar"></div>
+  </div>
+  <div class="action-panel">
+    <button class="action-btn primary" id="btn-roll" onclick="sendAction({type:'ROLL_DIE'})" disabled>🎲 Roll Die</button>
+    <button class="action-btn" id="btn-magic" onclick="openMagicMenu()" disabled>✨ Magic</button>
+    <button class="action-btn" id="btn-endturn" onclick="sendAction({type:'END_TURN'})" disabled>End Turn ▶</button>
+    <span class="waiting-msg" id="waiting-msg"></span>
+    <div class="log-area" id="log-area">Welcome to the dungeon...</div>
+  </div>
+</div>
+
+<!-- WINNER SCREEN -->
+<div id="winner-screen" class="screen">
+  <div class="winner-crown">👑</div>
+  <div class="winner-name" id="winner-name">—</div>
+  <div class="winner-sub">Conquers the Dungeon!</div>
+  <button class="big-btn" style="max-width:300px" onclick="sendAction({type:'PLAY_AGAIN'})">Play Again</button>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<script>
+// ============================================================
+// DEVELOPMENT AUTO-JOIN (remove/comment when deploying)
+// ============================================================
+(function autoJoinDev() {
+  const params = new URLSearchParams(window.location.search);
+  const devName = params.get('name') || 'DevPlayer';
+  const devRoom = params.get('room') || 'devtest';
+
+  if (params.has('dev') || params.has('autojoin')) {
+    console.log('%c🔧 DEV MODE: Auto-joining room', 'color:#c9a84c;font-weight:700');
+    const nameInput = document.getElementById('input-name');
+    const roomInput = document.getElementById('input-room');
+    if (nameInput) nameInput.value = devName;
+    if (roomInput) roomInput.value = devRoom;
+
+    setTimeout(() => {
+      if (document.getElementById('join-panel').style.display !== 'none') {
+        joinRoom();
+      }
+    }, 300);
+  }
+})();
+
+// ============================================================
+// CLIENT STATE
+// ============================================================
+const PLAYER_COLORS = ['#c0392b','#2980b9','#27ae60','#8e44ad','#e67e22','#16a085'];
+
+let socket = null;
+let myConnectionId = null;
+let gameState = null;
+let prevState = null;
+let reachableCells = [];
+let animatedPositions = new Map();
+let activeAnimations = new Set();
+let lastToastLogLength = 0;
+let lastStartRolls = {};   // for start-roll dice animation
+
+// ============================================================
+// NEW TOAST SYSTEM
+// ============================================================
+function showToast(message) {
+  const container = document.getElementById('toast-area');
+  if (!container) return;
+  const toast = document.createElement('div');
+  toast.className = 'toast-item';
+  toast.textContent = message;
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    if (toast.parentNode) {
+      toast.style.opacity = '0';
+      toast.style.transition = 'opacity 0.4s';
+      setTimeout(() => toast.remove(), 400);
+    }
+  }, 4000);
+
+  if (container.children.length > 5) container.removeChild(container.children[0]);
+  container.scrollTop = container.scrollHeight;
+}
+
+function createRoomSocket(host, room) {
+  const isLocalHost = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+  const protocol = isLocalHost ? 'ws' : 'wss';
+  const encodedRoom = encodeURIComponent(room);
+  return new WebSocket(`${protocol}://${host}/parties/main/${encodedRoom}`);
+}
+
+// ============================================================
+// CONNECTION
+// ============================================================
+window.joinRoom = function() {
+  const name = document.getElementById('input-name').value.trim() || 'Adventurer';
+  const room = document.getElementById('input-room').value.trim().toLowerCase().replace(/\s+/g,'-') || 'dungeon1';
+
+  if (socket) { socket.close(); socket = null; }
+
+  const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const host = isLocal || window.location.hostname.endsWith('.partykit.dev')
+    ? window.location.host
+    : `dungeon-battle.d4nguerrero.partykit.dev`;
+
+  socket = createRoomSocket(host, room);
+
+  document.getElementById('conn-status').textContent = 'Connecting...';
+
+  socket.addEventListener('open', () => {
+    document.getElementById('conn-status').textContent = `Connected to room: ${room}`;
+    document.getElementById('join-panel').style.display = 'none';
+    document.getElementById('waiting-panel').style.display = '';
+    document.getElementById('room-code-display').textContent = room;
+    socket.send(JSON.stringify({ type: 'JOIN_LOBBY', name }));
+  });
+
+  socket.addEventListener('message', (evt) => {
+    const msg = JSON.parse(evt.data);
+    if (msg.type === 'yourId') {
+      myConnectionId = msg.connectionId;
+    } else if (msg.type === 'state') {
+      prevState = gameState;
+      gameState = msg.state;
+      render();
+    }
+  });
+
+  socket.addEventListener('close', () => {
+    document.getElementById('conn-status').textContent = 'Disconnected. Refresh to reconnect.';
+  });
+};
+
+window.sendAction = function(action) {
+  if (socket) socket.send(JSON.stringify(action));
+};
+
+// ============================================================
+// RENDER
+// ============================================================
+function render() {
+  if (!gameState) return;
+  const s = gameState;
+
+  // New toast system
+  if (s.log && s.log.length > lastToastLogLength) {
+    const newLogs = s.log.slice(lastToastLogLength);
+    newLogs.forEach(msg => showToast(msg));
+    lastToastLogLength = s.log.length;
+  }
+
+  if (s.phase === 'lobby') {
+    showScreen('lobby-screen');
+    renderLobby(s);
+  } else if (s.phase === 'startRolls') {
+    showScreen('startroll-screen');
+    renderStartRolls(s);
+  } else if (s.phase === 'playing') {
+    showScreen('game-screen');
+    renderGame(s);
+  } else if (s.phase === 'ended') {
+    showScreen('winner-screen');
+    document.getElementById('winner-name').textContent = s.winner || '—';
+    const winner = s.players.find(p=>p.name===s.winner);
+    if (winner) document.getElementById('winner-name').style.color = PLAYER_COLORS[winner.id];
+  }
+}
+
+// ============================================================
+// LOBBY
+// ============================================================
+function renderLobby(s) {
+  const list = document.getElementById('lobby-players-list');
+  list.innerHTML = '';
+  s.startRollPlayers.forEach(rp => {
+    const div = document.createElement('div');
+    div.className = 'lobby-player';
+    const isMe = rp.connectionId === myConnectionId;
+    div.innerHTML = `
+      <div class="lobby-dot" style="background:${PLAYER_COLORS[rp.colorIdx]}"></div>
+      <span>${rp.name}</span>
+      ${isMe ? '<span class="lobby-you">(you)</span>' : ''}
+    `;
+    list.appendChild(div);
+  });
+
+  const startBtn = document.getElementById('btn-start-game');
+  const isHost = s.startRollPlayers.length > 0 && s.startRollPlayers[0].connectionId === myConnectionId;
+  startBtn.style.display = s.startRollPlayers.length >= 2 && isHost ? 'block' : 'none';
+}
+
+// ============================================================
+// START ROLLS — WITH ANIMATED DICE
+// ============================================================
+function renderStartRolls(s) {
+  const content = document.getElementById('startroll-content');
+  const pending = s.startRollPlayers[s.pendingRollIdx];
+  const isMyTurn = pending && pending.connectionId === myConnectionId;
+  const allRolled = s.startRollPlayers.length > 0 && s.pendingRollIdx >= s.startRollPlayers.length;
+
+  let html = '<p style="font-size:0.85rem;margin-bottom:16px">Each player rolls to claim a start point (1–6). Turn order follows start point number.</p>';
+
+  // Dice animation area
+  html += `<div class="start-roll-dice" id="start-roll-dice-area"></div>`;
+
+  s.startRollPlayers.forEach(rp => {
+    const roll = s.startRolls[rp.colorIdx];
+    const isNewRoll = roll !== undefined && lastStartRolls[rp.colorIdx] === undefined;
+
+    if (isNewRoll) {
+      setTimeout(() => animateStartRollDie(rp.colorIdx, roll), 50);
+      lastStartRolls[rp.colorIdx] = roll;
+    }
+
+    html += `
+      <div class="start-player-roll" style="display:inline-block;margin:0 12px 16px">
+        <div class="player-name" style="color:${PLAYER_COLORS[rp.colorIdx]}">${rp.name}</div>
+        <div class="die" id="start-die-${rp.colorIdx}" style="background:var(--parchment);border-color:#888">
+          ${roll !== undefined ? dieFace(roll) : '🎲'}
+        </div>
+        ${roll !== undefined ? `<div class="result">Start Point ${roll}</div>` : ''}
+      </div>`;
+  });
+
+  // Cleanup old rolls
+  Object.keys(lastStartRolls).forEach(key => {
+    if (!s.startRolls[key]) delete lastStartRolls[key];
+  });
+
+  if (allRolled) {
+    const order = [...s.startRollPlayers].sort((a,b) => s.startRolls[a.colorIdx] - s.startRolls[b.colorIdx]);
+    const first = order[0];
+    html += `<div style="margin-top:24px;padding:20px;border:2px solid rgba(201,168,76,0.5);border-radius:8px;text-align:center;background:rgba(0,0,0,0.3)">`;
+    html += `<p style="color:var(--gold2);font-family:'Cinzel',serif;font-size:1.1rem;margin-bottom:12px">🎉 Start order is set!</p>`;
+    html += `<p style="font-size:0.95rem;color:var(--parchment2);margin-bottom:16px">${first.name} goes first from Start Point ${s.startRolls[first.colorIdx]}.</p>`;
+
+    html += order.map((rp, idx) => `
+      <div style="display:flex;justify-content:center;gap:12px;margin:8px 0;font-size:0.9rem">
+        <span style="color:var(--gold);font-weight:700">#${idx+1}</span>
+        <span style="color:${PLAYER_COLORS[rp.colorIdx]}">${rp.name}</span>
+        <span>→ Start Point ${s.startRolls[rp.colorIdx]} ${dieFace(s.startRolls[rp.colorIdx])}</span>
+      </div>`).join('');
+
+    const canBegin = first.connectionId === myConnectionId || s.startRollPlayers[0]?.connectionId === myConnectionId;
+
+    if (canBegin) {
+      html += `
+        <button id="btn-begin-game" class="modal-btn" style="margin-top:20px;font-size:1.1rem;padding:14px 32px"
+                onclick="handleBeginGameClick()">
+          ⚔ Let's Begin the Dungeon!
+        </button>`;
+    } else {
+      html += `<p style="font-style:italic;opacity:0.7;font-size:0.95rem;margin-top:18px">Waiting for ${first.name} to begin the game...</p>`;
+    }
+    html += '</div>';
+  } 
+  else if (pending) {
+    html += `<div style="margin-top:24px;padding:18px;border:1px solid rgba(201,168,76,0.4);border-radius:6px;text-align:center">`;
+    html += `<p style="color:${PLAYER_COLORS[pending.colorIdx]};font-family:'Cinzel',serif;font-size:1.05rem">${pending.name}'s turn to roll</p>`;
+    if (isMyTurn) {
+      html += `<button class="modal-btn" style="margin-top:14px;font-size:1.1rem;padding:14px 32px" onclick="doStartRollWithAnimation()">🎲 Roll My Start Point!</button>`;
+    } else {
+      html += `<p style="font-style:italic;opacity:0.7;margin-top:12px">Waiting for ${pending.name} to roll...</p>`;
+    }
+    html += '</div>';
+  }
+
+  content.innerHTML = html;
+}
+
+function animateStartRollDie(colorIdx, finalValue) {
+  const dieEl = document.getElementById(`start-die-${colorIdx}`);
+  if (!dieEl) return;
+  dieEl.classList.add('rolling');
+  dieEl.textContent = '🎲';
+
+  let count = 0;
+  const interval = setInterval(() => {
+    count++;
+    dieEl.textContent = dieFace(Math.floor(Math.random() * 6) + 1);
+    if (count >= 12) {
+      clearInterval(interval);
+      dieEl.classList.remove('rolling');
+      dieEl.textContent = dieFace(finalValue);
+      dieEl.style.transform = 'scale(1.3)';
+      setTimeout(() => {
+        dieEl.style.transition = 'transform 0.3s ease';
+        dieEl.style.transform = 'scale(1)';
+      }, 10);
+    }
+  }, 60);
+}
+
+function doStartRollWithAnimation() {
+  const me = gameState?.startRollPlayers.find(p => p.connectionId === myConnectionId);
+  if (me) {
+    const tempDie = document.getElementById(`start-die-${me.colorIdx}`);
+    if (tempDie) {
+      tempDie.classList.add('rolling');
+      tempDie.textContent = '🎲';
+    }
+  }
+  sendAction({ type: 'DO_START_ROLL' });
+}
+
+function handleBeginGameClick() {
+  const btn = document.getElementById('btn-begin-game');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `⏳ Starting the dungeon...`;
+    btn.style.opacity = '0.7';
+  }
+  sendAction({ type: 'BEGIN_GAME' });
+}
+
+// ============================================================
+// GAME (unchanged except for the rest of the file)
+// ============================================================
+function myPlayer(s) {
+  return s.players.find(p => p.connectionId === myConnectionId) || null;
+}
+
+function isMyTurn(s) {
+  const p = s.players[s.currentIdx];
+  return p && p.connectionId === myConnectionId;
+}
+
+function renderGame(s) {
+  const me = myPlayer(s);
+  const myTurn = isMyTurn(s);
+  scheduleMoveAnimations(s);
+
+  const cp = s.players[s.currentIdx];
+  const nameEl = document.getElementById('current-player-name');
+  nameEl.textContent = cp?.name || '—';
+  nameEl.style.color = cp ? PLAYER_COLORS[cp.id] : 'inherit';
+
+  if (s.dieRoll && prevState?.dieRoll !== s.dieRoll) animateDie('die-main', s.dieRoll);
+  else document.getElementById('die-main').textContent = s.dieRoll || '—';
+
+  const myMagics = me?.magics || [];
+  document.getElementById('btn-roll').disabled    = !myTurn || s.turnPhase !== 'roll';
+  document.getElementById('btn-magic').disabled   = !myTurn || s.turnPhase !== 'action' || myMagics.length === 0;
+  document.getElementById('btn-endturn').disabled = !myTurn || (s.turnPhase !== 'action' && s.turnPhase !== 'move');
+  document.getElementById('waiting-msg').textContent = myTurn ? '' : `Waiting for ${cp?.name}...`;
+
+  renderBoard(s, me);
+  renderSidebar(s, me);
+
+  const logEl = document.getElementById('log-area');
+  logEl.textContent = s.log.slice(-3).join(' | ');
+  logEl.scrollTop = logEl.scrollHeight;
+
+  handlePendingUI(s, me, myTurn);
+}
+
+// (All other functions — handlePendingUI, showCombatPrompt, showCombatResult, etc. — remain exactly the same as in your original file)
+function handlePendingUI(s, me, myTurn) {
+  const pendingCombat = s.pendingCombatOpponentId;
+  const pendingRun = s.pendingRunAway;
+  const pendingTreasure = s.pendingTreasure;
+  const pendingItem = s.pendingItemEffect;
+  const lastCombat = s.lastCombat;
+
+  if (!myTurn && !pendingRun) {
+    if (lastCombat && JSON.stringify(lastCombat) !== JSON.stringify(prevState?.lastCombat)) {
+      showCombatResult(s, lastCombat, false);
+    }
+    return;
+  }
+
+  if (myTurn && pendingCombat !== undefined && pendingCombat !== null) {
+    if (prevState?.pendingCombatOpponentId !== pendingCombat) {
+      const opp = s.players.find(p=>p.id===pendingCombat);
+      if (opp) showCombatPrompt(opp);
+    }
+    return;
+  }
+
+  if (lastCombat && JSON.stringify(lastCombat) !== JSON.stringify(prevState?.lastCombat)) {
+    const isDefender = s.players.find(p=>p.id===lastCombat.defenderId)?.connectionId === myConnectionId;
+    showCombatResult(s, lastCombat, isDefender);
+    return;
+  }
+
+  if (pendingRun) {
+    const defender = s.players.find(p=>p.id===pendingRun.defenderId);
+    if (defender?.connectionId === myConnectionId) {
+      if (JSON.stringify(pendingRun) !== JSON.stringify(prevState?.pendingRunAway)) {
+        showRunAwayPrompt(defender);
+      }
+    }
+    return;
+  }
+
+  if (myTurn && pendingTreasure && JSON.stringify(pendingTreasure) !== JSON.stringify(prevState?.pendingTreasure)) {
+    const {item, isStartPoint} = pendingTreasure;
+    const title = isStartPoint ? '🌟 First Turn Treasure!' : '💰 Treasure Chest!';
+    if (pendingItem && ['stripper','gogyal','freeze'].includes(pendingItem.type)) {
+      showItemPickerModal(s, item, pendingItem, me);
+    } else {
+      closeModal();
+      showModal(`
+        <h2>${title}</h2>
+        <div class="treasure-result">
+          <div class="treasure-name">${item.name}</div>
+          <div class="treasure-desc">${itemDesc(item)}</div>
+        </div>
+        <div class="modal-btns"><button class="modal-btn" onclick="closeModal()">Continue</button></div>
+      `);
+    }
+    return;
+  }
+
+  if (myTurn && s.turnPhase === 'move') {
+    reachableCells = getReachableCells(s.grid, s.players[s.currentIdx].row, s.players[s.currentIdx].col, s.movesLeft);
+    renderBoard(s, me);
+  } else {
+    reachableCells = [];
+  }
+}
+
+function showCombatPrompt(opp) {
+  if (document.getElementById('modal-overlay').classList.contains('open')) return;
+  showModal(`
+    <h2>⚔ Encounter!</h2>
+    <p>You have landed on ${opp.name}'s space!</p>
+    <div class="modal-btns">
+      <button class="modal-btn" onclick="closeModal();sendAction({type:'FIGHT',defenderId:${opp.id}})">Fight!</button>
+      <button class="modal-btn" onclick="closeModal();sendAction({type:'IGNORE_COMBAT'})">Ignore</button>
+    </div>
+  `);
+}
+
+function showCombatResult(s, lc, isDefender) {
+  if (document.getElementById('modal-overlay').classList.contains('open')) return;
+  const attacker = s.players.find(p=>p.id===lc.attackerId);
+  const defender = s.players.find(p=>p.id===lc.defenderId);
+  if (!attacker || !defender) return;
+
+  const aWin = lc.aRoll > lc.dRoll;
+  const tie = lc.aRoll === lc.dRoll;
+  let resultHtml = '';
+  if (tie) {
+    resultHtml = `<p>Tie! Both attacked! ${defender.name} dealt <strong>${lc.dDmg}P</strong>. ${attacker.name} dealt <strong>${lc.aDmg}P</strong>.</p>`;
+  } else if (aWin) {
+    resultHtml = `<p>${attacker.name} wins and deals <span class="damage-text">${lc.dmg}P</span> to ${defender.name}!</p>`;
+  } else {
+    resultHtml = `<p>${defender.name} wins the roll!</p>`;
+  }
+
+  const continueBtn = (isDefender && lc.result === 'defender')
+    ? '' : `<div class="modal-btns"><button class="modal-btn" onclick="closeModal()">Continue</button></div>`;
+
+  showModal(`
+    <h2>⚔ Battle!</h2>
+    <div class="battle-area">
+      <div class="battle-fighter ${aWin || tie ? 'winner':'loser'}">
+        <div class="fighter-name">${attacker.name}</div>
+        <div class="fighter-roll">${dieFace(lc.aRoll)}</div>
+        <div style="font-size:0.75rem;color:var(--parchment2)">rolled ${lc.aRoll}</div>
+      </div>
+      <div class="battle-fighter ${!aWin || tie ? 'winner':'loser'}">
+        <div class="fighter-name">${defender.name}</div>
+        <div class="fighter-roll">${dieFace(lc.dRoll)}</div>
+        <div style="font-size:0.75rem;color:var(--parchment2)">rolled ${lc.dRoll}</div>
+      </div>
+    </div>
+    ${resultHtml}
+    ${continueBtn}
+  `);
+}
+
+function showRunAwayPrompt(defender) {
+  if (document.getElementById('modal-overlay').classList.contains('open')) return;
+  showModal(`
+    <h2>⚔ You Won the Roll!</h2>
+    <p>As defender, you may run away or stand your ground.</p>
+    <div class="modal-btns">
+      <button class="modal-btn" onclick="closeModal();sendAction({type:'DEFENDER_RUN',defenderId:${defender.id}})">🏃 Run Away!</button>
+      <button class="modal-btn" onclick="closeModal();sendAction({type:'DEFENDER_STAND'})">Stand Ground</button>
+    </div>
+  `);
+}
+
+function showItemPickerModal(s, item, pendingItem, me) {
+  const targets = s.players.filter(p=>p.id!==me?.id&&p.active&&p.hp>0);
+  const label = pendingItem.type==='stripper' ? 'steal from' : pendingItem.type==='gogyal' ? 'target with Gogyal' : 'freeze';
+  const btns = targets.map(p=>`<button class="modal-btn" style="border-color:${PLAYER_COLORS[p.id]}" onclick="closeModal();sendAction({type:'PICK_TARGET',targetId:${p.id}})">${p.name}</button>`).join('');
+  showModal(`
+    <h2>🎭 ${item.name}</h2>
+    <div class="treasure-result">
+      <div class="treasure-name">${item.name}</div>
+      <div class="treasure-desc">${itemDesc(item)}</div>
+    </div>
+    <p>Choose a player to ${label}:</p>
+    <div class="modal-btns">${btns || '<p>No targets available.</p>'}</div>
+  `);
+}
+
+function itemDesc(item) {
+  const descs = {
+    magic: `Magic Attack: ${item.attack}A`,
+    life: `Add ${item.amount}P to your life points`,
+    weapon: `Weapon: ${item.attack}A`,
+    shield: `Shield: ${item.defense}D`,
+    curse: 'Permanently lose your best weapon and shield',
+    stripper: 'A genie steals the best weapon & shield from one opponent',
+    zapall: `All other players take ${item.damage}P damage`,
+    gogyal: `Deal ${item.damage}P to any one opponent`,
+    freeze: 'One opponent loses their next 3 turns',
+  };
+  return descs[item.type] || '';
+}
+
+window.openMagicMenu = function() {
+  const s = gameState;
+  const me = myPlayer(s);
+  if (!me || !me.magics.length) return;
+  const btns = me.magics.map((m,i)=>`<button class="modal-btn" onclick="closeModal();sendAction({type:'USE_MAGIC',idx:${i}})">${m.name} (${m.attack}A)</button>`).join('');
+  showModal(`
+    <h2>✨ Magic Attack</h2>
+    <p>Hits all enemies in a straight line with no walls between you and them.</p>
+    <p style="font-size:0.8rem;opacity:0.7">One-time use.</p>
+    <div class="modal-btns">${btns}<button class="modal-btn" onclick="closeModal()">Cancel</button></div>
+  `);
+};
+
+// ============================================================
+// BOARD, SIDEBAR, HELPERS (unchanged from your original)
+// ============================================================
+function renderBoard(s, me) {
+  const board = document.getElementById('board');
+  board.style.gridTemplateColumns = `repeat(16, 1fr)`;
+
+  const needsRebuild = board.children.length !== 16*16;
+  if (needsRebuild) {
+    board.innerHTML = '';
+    for (let r=0;r<16;r++) for (let c=0;c<16;c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.id = `cell-${r}-${c}`;
+      board.appendChild(cell);
+    }
+  }
+
+  for (let r=0;r<16;r++) {
+    for (let c=0;c<16;c++) {
+      const cell = document.getElementById(`cell-${r}-${c}`);
+      if (!cell) continue;
+      cell.className = 'cell';
+      cell.onclick = null;
+      cell.innerHTML = '';
+
+      const v = s.grid[r][c];
+      if (v===0) cell.classList.add('wall');
+      else cell.classList.add('walkable');
+
+      const startIdx = s.startPositions.findIndex(([sr,sc])=>sr===r&&sc===c);
+      if (v===2) {
+        cell.classList.add('treasure');
+        const key=`${r},${c}`;
+        if (s.openedTreasures[key]) cell.classList.add('opened');
+      }
+      if (startIdx>=0) {
+        cell.classList.add('start-point');
+        const label = document.createElement('span');
+        label.style.cssText='position:absolute;bottom:2px;right:3px;font-size:10px;color:rgba(180,140,30,0.95);font-family:Cinzel,serif;font-weight:700;z-index:1;';
+        label.textContent = startIdx+1;
+        cell.appendChild(label);
+      }
+
+      if (reachableCells.some(([rr,cc])=>rr===r&&cc===c)) {
+        cell.classList.add('highlighted');
+        cell.onclick = () => sendAction({type:'MOVE_TO', row:r, col:c});
+      }
+    }
+  }
+
+  s.players.forEach(p => {
+    if (!p.active||p.hp<=0) return;
+    const animated = animatedPositions.get(p.id);
+    const tokenRow = animated?.row ?? p.row;
+    const tokenCol = animated?.col ?? p.col;
+    const cell = document.getElementById(`cell-${tokenRow}-${tokenCol}`);
+    if (!cell) return;
+    const token = document.createElement('div');
+    token.className = 'player-token';
+    if (activeAnimations.has(p.id)) token.classList.add('hopping');
+    if (me && p.connectionId === myConnectionId) token.classList.add('me');
+    token.style.background = PLAYER_COLORS[p.id];
+    token.textContent = p.name.charAt(0).toUpperCase();
+    token.title = p.name;
+    cell.appendChild(token);
+  });
+}
+
+function renderSidebar(s, me) {
+  const sb = document.getElementById('sidebar');
+  sb.innerHTML = '';
+  s.players.forEach((p, i) => {
+    const isCurrent = i === s.currentIdx;
+    const isMe = p.connectionId === myConnectionId;
+    const isDead = !p.active||p.hp<=0;
+    const hpPct = Math.max(0,(p.hp/Math.max(p.maxHp,300))*100);
+    const barClass = hpPct>60?'':hpPct>30?'mid':'low';
+    const card = document.createElement('div');
+    card.className = `player-card${isCurrent?' current':''}${isDead?' dead':''}${isMe?' me-card':''}`;
+    card.innerHTML = `
+      <div class="player-card-header">
+        <div class="player-card-dot" style="background:${PLAYER_COLORS[p.id]}"></div>
+        <div class="player-card-name">${p.name}${isMe?' (you)':''}</div>
+        ${p.frozenTurns>0?`<span style="font-size:0.7rem;color:#4a7fa8">❄${p.frozenTurns}</span>`:''}
+      </div>
+      <div class="hp-bar-wrap"><div class="hp-bar ${barClass}" style="width:${hpPct}%"></div></div>
+      <div class="stat-line"><strong>${p.hp}P</strong> HP · SP ${p.startPoint}</div>
+      <div class="stat-line">⚔ ${p.equippedWeapon?p.equippedWeapon.name+' ('+p.equippedWeapon.attack+'A)':'Bare Hands (10A)'}</div>
+      <div class="stat-line">🛡 ${p.equippedShield?p.equippedShield.name+' ('+p.equippedShield.defense+'D)':'None'}</div>
+      <div class="stat-line">✨ ${p.magics.length} magic item${p.magics.length!==1?'s':''}</div>
+    `;
+    sb.appendChild(card);
+  });
+}
+
+function getReachableCells(grid, startR, startC, moves) {
+  const visited = new Set();
+  const reachable = new Set();
+  const queue = [[startR, startC, 0]];
+  visited.add(`${startR},${startC}`);
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  while (queue.length) {
+    const [r,c,dist] = queue.shift();
+    if (dist>0) reachable.add(`${r},${c}`);
+    if (dist>=moves) continue;
+    for (const [dr,dc] of dirs) {
+      const nr=r+dr, nc=c+dc, key=`${nr},${nc}`;
+      if (nr>=0&&nr<16&&nc>=0&&nc<16&&!visited.has(key)&&grid[nr][nc]!==0) {
+        visited.add(key); queue.push([nr,nc,dist+1]);
+      }
+    }
+  }
+  return [...reachable].map(k=>k.split(',').map(Number));
+}
+
+function scheduleMoveAnimations(s) {
+  if (!prevState || prevState.phase !== 'playing') return;
+  s.players.forEach(p => {
+    const old = prevState.players.find(prev => prev.id === p.id);
+    if (!old || activeAnimations.has(p.id)) return;
+    if (old.row === p.row && old.col === p.col) return;
+
+    const path = getShortestPath(s.grid, old.row, old.col, p.row, p.col);
+    if (path.length < 2) return;
+
+    activeAnimations.add(p.id);
+    animatedPositions.set(p.id, { row: old.row, col: old.col });
+    animateAlongPath(p.id, path, 1);
+  });
+}
+
+function animateAlongPath(playerId, path, idx) {
+  if (!gameState) return;
+  if (idx >= path.length) {
+    animatedPositions.delete(playerId);
+    activeAnimations.delete(playerId);
+    renderBoard(gameState, myPlayer(gameState));
+    return;
+  }
+
+  const [row, col] = path[idx];
+  animatedPositions.set(playerId, { row, col });
+  renderBoard(gameState, myPlayer(gameState));
+  setTimeout(() => animateAlongPath(playerId, path, idx + 1), 180);
+}
+
+function getShortestPath(grid, startR, startC, endR, endC) {
+  const visited = new Set([`${startR},${startC}`]);
+  const queue = [[startR, startC, []]];
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+
+  while (queue.length) {
+    const [r, c, path] = queue.shift();
+    const nextPath = [...path, [r, c]];
+    if (r === endR && c === endC) return nextPath;
+
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr, nc = c + dc, key = `${nr},${nc}`;
+      if (nr>=0&&nr<16&&nc>=0&&nc<16&&!visited.has(key)&&grid[nr][nc]!==0) {
+        visited.add(key);
+        queue.push([nr, nc, nextPath]);
+      }
+    }
+  }
+  return [[startR, startC], [endR, endC]];
+}
+
+function dieFace(n) { return ['⚀','⚁','⚂','⚃','⚄','⚅'][n-1] || n; }
+
+function animateDie(id, val) {
+  const el = document.getElementById(id);
+  el.textContent = val;
+  el.classList.remove('rolling');
+  void el.offsetWidth;
+  el.classList.add('rolling');
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showModal(html) {
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+window.closeModal = function() {
+  document.getElementById('modal-overlay').classList.remove('open');
+};
+
+window.showRules = function() {
+  showModal(`
+    <h2>📜 Rules</h2>
+    <div style="font-size:0.9rem;line-height:1.7;color:var(--parchment2);max-height:65vh;overflow-y:auto;padding-right:6px">
+      <p style="color:var(--gold);font-family:'Cinzel',serif;margin-bottom:4px">⚔ SETUP</p>
+      <p>2–6 players join the same room code. Each rolls a die to claim a Start Point (1–6). Turn order follows start point number (1 first, 6 last). The maze is random each game.</p>
+      <p style="color:var(--gold);font-family:'Cinzel',serif;margin:10px 0 4px">🎲 TURNS</p>
+      <p>On your turn: Roll the die, then click a highlighted cell to move there.</p>
+      <p style="color:var(--gold);font-family:'Cinzel',serif;margin:10px 0 4px">🌟 FIRST TURN TREASURE</p>
+      <p>On your very first turn, staying at your Start Point gives a free treasure roll!</p>
+      <p style="color:var(--gold);font-family:'Cinzel',serif;margin:10px 0 4px">💰 TREASURE CHESTS</p>
+      <p>Landing on a 📦 chest gives a random item.</p>
+      <p style="color:var(--gold);font-family:'Cinzel',serif;margin:10px 0 4px">⚔ COMBAT</p>
+      <p>Landing on an opponent triggers combat. Both roll a die:<br>
+      • Attacker wins: deals roll × weapon − shield damage.<br>
+      • Tie: both attack (defender first).<br>
+      • Defender wins: can run away (roll die, move away) or stand ground.</p>
+      <p style="color:var(--gold);font-family:'Cinzel',serif;margin:10px 0 4px">✨ MAGIC</p>
+      <p>Hits all enemies in a straight line with no walls between you. Shields don't help. One-time use.</p>
+      <p style="color:var(--gold);font-family:'Cinzel',serif;margin:10px 0 4px">🏆 WINNING</p>
+      <p>Last player standing wins!</p>
+    </div>
+    <div class="modal-btns"><button class="modal-btn" onclick="closeModal()">Got It!</button></div>
+  `);
+};
+</script>
+</body>
+</html>

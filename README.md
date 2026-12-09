@@ -35,16 +35,26 @@ npm run build
 
 Run browser smoke tests with `npx playwright install chromium` and `npm run test:e2e` (build first). They exercise two isolated browser sessions, a real local Worker and WebSocket, refresh recovery, offline save/resume and a 390px mobile viewport.
 
-The unit tests cover treasure outcomes, starting rolls, combat, shields, escape, equipment, freeze, magic, movement, invalid actions, bots and rematches. The CI workflow runs these checks on pull requests and pushes to v2-overhaul. A lockfile should be committed after the first successful npm install; the old PartyKit lockfile was deliberately removed.
+The unit tests cover treasure outcomes, starting rolls, combat, shields, escape, equipment, freeze, magic, movement, invalid actions, bots and rematches. The CI workflow runs these checks on pull requests to master and pushes to master. package-lock.json is committed so CI and Cloudflare builds install the same dependency versions.
 
 ## Deploy
+
+Live: https://dungeon-battle.dannyguerrero2.workers.dev
+
+Production runs on Cloudflare Workers (free plan): static assets from `dist/`, `/parties/*` WebSockets routed to the `DungeonRoom` SQLite-backed Durable Object through PartyServer. Pushes to `master` deploy automatically through Cloudflare Workers Builds (Git integration) using:
+
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+- Root directory: `/`
+
+Manual deploy, if ever needed:
 
 ```sh
 npx wrangler login
 npm run deploy
 ```
 
-Wrangler deploys the built frontend and Worker to your Cloudflare account. The DungeonRoom Durable Object is created through the SQLite migration in wrangler.json. Share the resulting Workers URL. The deployment is not automatic and does not use the old PartyKit service. Use HTTPS in production.
+No API tokens or credentials are stored in this repository. GitHub Pages and the old PartyKit service are no longer used.
 
 ## Architecture
 

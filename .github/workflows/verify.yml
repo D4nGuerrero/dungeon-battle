@@ -1,7 +1,7 @@
 name: V2 verification
 on:
   push:
-    branches: [v2-overhaul]
+    branches: [master]
   pull_request:
     branches: [master]
 permissions:

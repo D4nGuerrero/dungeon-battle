@@ -1,121 +1,78 @@
-# Dungeon Battle - Multiplayer PartyKit Game
+# Dungeon Battle v2
 
-This is a real-time multiplayer HTML game using PartyKit.
+A digital tabletop adventure for 2–4 players, inspired by the original printed Dungeon Battle rules. Rebuilt with React, TypeScript, Vite, Tailwind CSS, Lucide and PartyServer on Cloudflare Workers / SQLite Durable Objects.
 
-The important idea:
+## Run locally
 
-- `src/server.ts` is the PartyKit room server. It owns the real game state.
-- `public/index.html` is the browser client. It sends player actions over WebSocket and re-renders when the server broadcasts state.
-- Each room code maps to a separate PartyKit room, so different friend groups can play separate games at the same time.
+Requires Node.js 22 or newer. The original PartyKit deployment has been replaced; no legacy hosted PartyKit credentials or hostnames are used.
 
-PartyKit runs your room server on Cloudflare's edge infrastructure when deployed. Locally, `partykit dev` emulates that same room/WebSocket setup on your machine.
-
-## Local Setup
-
-Install dependencies:
-
-```bash
+```sh
 npm install
+npm run build
 ```
 
-Start the local PartyKit server and static client:
+For offline games, run `npm run dev` and open the printed Vite URL (usually http://localhost:5173).
 
-```bash
+For live multiplayer, keep two terminals open:
+
+```sh
+npm run dev:server
+```
+
+```sh
 npm run dev
 ```
 
-Open:
+The Vite dev proxy routes WebSocket traffic to the local Worker on port 1999. Test online with two separate browser profiles or an incognito window, not two tabs sharing the same session token. Create a room in one profile, copy the link, join in the other, mark ready and start.
 
-```text
-http://localhost:1999
+## Verify
+
+```sh
+npm run typecheck
+npm test
+npm run build
 ```
 
-Use two browser tabs, enter two different player names, keep the same room code, then start the game.
+Run browser smoke tests with `npx playwright install chromium` and `npm run test:e2e` (build first). They exercise two isolated browser sessions, a real local Worker and WebSocket, refresh recovery, offline save/resume and a 390px mobile viewport.
+
+The unit tests cover treasure outcomes, starting rolls, combat, shields, escape, equipment, freeze, magic, movement, invalid actions, bots and rematches. The CI workflow runs these checks on pull requests and pushes to v2-overhaul. A lockfile should be committed after the first successful npm install; the old PartyKit lockfile was deliberately removed.
 
 ## Deploy
 
-Log in once:
-
-```bash
-npx partykit login
-```
-
-Deploy:
-
-```bash
+```sh
+npx wrangler login
 npm run deploy
 ```
 
-The deploy script publishes both pieces:
+Wrangler deploys the built frontend and Worker to your Cloudflare account. The DungeonRoom Durable Object is created through the SQLite migration in wrangler.json. Share the resulting Workers URL. The deployment is not automatic and does not use the old PartyKit service. Use HTTPS in production.
 
-- the PartyKit server from `src/server.ts`
-- the static HTML client from `public/`
+## Architecture
 
-PartyKit will give you a URL like:
+- src/game/board.ts — original repository's existing digital board and starting positions
+- src/game/items.ts — exact 6×6 treasure table transcribed from supplied rulebook
+- src/game/engine.ts — shared authoritative rules, immutable action transitions, pathfinding and basic AI
+- src/worker.ts — PartyServer, room routing, durable state, private browser-session tokens, acknowledgements and bot alarms
+- src/client/main.tsx — React game, lobby, local and online transport, accessible rules, inventory and event feedback
+- src/client/style.css — responsive fantasy interface, reduced-motion-aware animations and typography
+- tests/engine.test.ts — deterministic unit tests
 
-```text
-https://dungeon-battle.YOUR-USERNAME.partykit.dev
-```
+## Rule interpretations and limitations
 
-Open that URL and share it with friends.
+The two supplied pages do not contain the printed board (pages 176–177). The existing 16×16 board is retained. The engine uses orthogonal paths and allows staying put. Starting chests are reserved until their owner first opens them. Healing adds uncapped life points. In a tie, the defender attacks first; a player defeated by that attack cannot retaliate. Escape uses the rolled shortest-path distance or furthest free reachable tile if that distance is impossible. Magic targets one unobstructed ray, damaging each living opponent along it. A repeated freeze refreshes the three-turn duration rather than stacking indefinitely. These digital interpretations are documented rather than presented as verbatim original rules.
 
-## After You Change The Game
+Classic mode is the implemented ruleset; additional maps and an Enhanced house-rules mode are future extensions. Hero choices are cosmetic. AI is basic heuristic play, not a strategic opponent. Local saves use browser storage; clearing it removes saves and online rejoin tokens. The UI has an inline rules guide and treasure chart, not a fully scripted interactive tutorial.
 
-When you edit the UI, rules, server code, CSS, or anything else, use this loop:
+## Multiplayer recovery
 
-```bash
-npm run dev
-```
+A browser reuses its private session token after refresh; PartySocket automatically reconnects after interruptions. Room state is saved in Durable Object storage after changes. A disconnected player stays in the game; the host can remove them if needed, and host ownership transfers to an online human if the host disconnects. Actions are validated on the server and acknowledged with request IDs; stale actions are rejected. A disconnected player does not automatically lose a match.
 
-Test locally at:
+## Manual acceptance checklist
 
-```text
-http://localhost:1999
-```
-
-When it looks good, deploy the updated version online:
-
-```bash
-npm run deploy
-```
-
-That updates PartyKit online with the current files in this folder.
-
-What gets updated:
-
-- Changes to `public/index.html` update the online UI.
-- Changes to `src/server.ts` update the online multiplayer/game logic.
-- Changes to `partykit.json` update PartyKit config.
-
-After deploy finishes, refresh your deployed `https://dungeon-battle.YOUR-USERNAME.partykit.dev` page. If friends already have the game open, they should refresh too so they get the newest client code.
-
-If you only changed local files and did not run `npm run deploy`, PartyKit online is still running the old version.
-
-## How The Browser Connects
-
-The client connects to PartyKit with the standard browser `WebSocket` API:
-
-```js
-new WebSocket("ws://localhost:1999/parties/main/room-code")
-```
-
-On deployment, the same code uses `wss://` and the deployed PartyKit host.
-
-That is still PartyKit. PartyKit rooms speak normal WebSockets, so a tiny game like this does not need a client library or bundler.
-
-## Useful Commands
-
-```bash
-npm run dev
-npm run typecheck
-npm run deploy
-```
-
-## Files
-
-```text
-public/index.html   Browser UI
-src/server.ts       PartyKit multiplayer game server
-partykit.json       PartyKit project config
-package.json        Scripts and dependencies
-```
+1. Create a room, join from another browser profile, verify lobby presence and ready state.
+2. Play a 2–4 player match, including start-point collisions, chest rolls and equipment.
+3. Refresh the active player and defender during movement and combat; verify the same player reconnects.
+4. Disconnect the host; verify another human can remove disconnected players or start a rematch.
+5. Verify touch layout on a 360px mobile viewport, landscape, and desktop.
+6. Check dice, movement, damage, healing, treasure, sound and reduced-motion settings.
+7. Verify offline play, reload/resume, AI turns, and rematch.
+8. Verify deployment on your Cloudflare account before sharing publicly.

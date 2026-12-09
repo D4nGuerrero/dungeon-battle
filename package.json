@@ -8,9 +8,10 @@
     "dev:server": "wrangler dev --port 1999",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run tests",
     "deploy": "npm run build && wrangler deploy",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "react": "^19.1.0",
@@ -29,6 +30,7 @@
     "typescript": "^5.9.3",
     "vite": "^6.3.5",
     "vitest": "^3.2.0",
-    "wrangler": "^4.100.0"
+    "wrangler": "^4.100.0",
+    "@playwright/test": "^1.55.0"
   }
 }

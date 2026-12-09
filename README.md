@@ -33,6 +33,8 @@ npm test
 npm run build
 ```
 
+Run browser smoke tests with `npx playwright install chromium` and `npm run test:e2e` (build first). They exercise two isolated browser sessions, a real local Worker and WebSocket, refresh recovery, offline save/resume and a 390px mobile viewport.
+
 The unit tests cover treasure outcomes, starting rolls, combat, shields, escape, equipment, freeze, magic, movement, invalid actions, bots and rematches. The CI workflow runs these checks on pull requests and pushes to v2-overhaul. A lockfile should be committed after the first successful npm install; the old PartyKit lockfile was deliberately removed.
 
 ## Deploy
